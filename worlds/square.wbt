@@ -1,0 +1,34 @@
+#VRML_SIM R2025a utf8
+EXTERNPROTO "webots://projects/robots/gctronic/e-puck/protos/E-puck.proto"
+
+WorldInfo {
+  basicTimeStep 32
+}
+Viewpoint {
+  orientation 0.25 0.9 0.36 2.5
+  position 1.6 1.5 1.6
+}
+TexturedBackground {}
+TexturedBackgroundLight {}
+Solid {
+  translation 0 -0.02 0
+  children [
+    Shape {
+      appearance PBRAppearance { baseColor 0.76 0.78 0.80 roughness 1 }
+      geometry Box { size 4 0.04 4 }
+    }
+  ]
+  name "ground"
+  boundingObject Box { size 4 0.04 4 }
+}
+DEF EPUCK E-puck {
+  translation 0 0.02 0
+  rotation 0 1 0 0
+  name "e-puck"
+  controller "square_controller"
+}
+Robot {
+  supervisor TRUE
+  name "test-supervisor"
+  controller "assessor"
+}
