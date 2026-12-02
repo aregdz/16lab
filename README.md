@@ -8,9 +8,9 @@
 
 1. GitHub Actions проверяет Python-код и наличие файлов мира.
 2. Загружает контейнер с Webots R2025a.
-3. Запускает Webots без графического интерфейса через Xvfb (headless).
-4. Проверяет, что робот завершил маршрут из четырёх сторон.
-5. Сохраняет результаты `metrics.json`, `trajectory.csv`, `webots.log` в артефакте `sitl-webots-report`.
+3. При обычном push запускает кинематическую Python SITL-модель движения по квадрату. Полный Webots через Xvfb можно отдельно запустить вручную с параметром run_webots=true; на GitHub runner такой запуск пока не проходит.
+4. Проверяет, что программная модель завершила маршрут из четырёх сторон и вернулась к старту.
+5. Сохраняет `metrics.json`, `trajectory.csv`, `simulator.log` в артефакте `sitl-kinematic-report`. Для ручной проверки Webots сохраняется отдельный `sitl-webots-report`.
 6. Завершает запуск с ошибкой при недостижении цели или превышении порогов.
 
 ## Файлы
@@ -20,10 +20,14 @@
 - `controllers/assessor/assessor.py` — сбор измеренных в Webots координат и метрик;
 - `scripts/check_metrics.py` — Quality Gate для метрик;
 - `tests/test_config.py` — три простые проверки проекта;
-- `.github/workflows/sitl.yml` — GitHub Actions.
+- `scripts/kinematic_sitl.py` — кинематическая SITL-модель с проверкой квадрата.\n- `.github/workflows/sitl.yml` — GitHub Actions, обычная проверка и отдельный экспериментальный Webots.
 
 Для воспроизведения нужен Docker: `docker run --rm --shm-size=1g -v "$PWD:/workspace" -w /workspace --entrypoint bash cyberbotics/webots:R2025a-ubuntu22.04 -lc 'xvfb-run -a webots --batch --mode=fast --no-rendering --stdout --stderr worlds/square.wbt'`.
 
 [Открыть GitHub Actions](https://github.com/aregdz/16lab/actions)
 
 **Примечание:** тест выполняется в программной симуляции Webots, а не на физическом роботе. Вариант не требует ROS 2: контроллер Webots управляет приводами напрямую.
+
+## Результаты CI (02.12.2026)
+
+[Успешный запуск модели](https://github.com/aregdz/16lab/actions/runs/46864836607): 3 теста пройдены, 4 стороны квадрата завершены, 1,0 м за 14,903 с, ошибка возвращения 0 м, Quality Gate PASS. Артефакт `sitl-kinematic-report` создан. Это **кинематическая модель**, не запуск движка Webots. Попытки headless-запуска Webots [в отдельном запуске](https://github.com/aregdz/16lab/actions/runs/46863938940) завершились без метрик (тайм-аут).
