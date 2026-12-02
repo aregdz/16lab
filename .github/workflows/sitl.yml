@@ -91,6 +91,7 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Simulate e-puck-like square trajectory
         run: |
+          mkdir -p reports
           python3 scripts/kinematic_sitl.py | tee reports/simulator.log
       - name: Validate navigation metrics
         run: |
