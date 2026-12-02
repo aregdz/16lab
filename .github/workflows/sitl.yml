@@ -30,16 +30,36 @@ jobs:
         shell: bash
         run: |
           mkdir -p reports
-          timeout --kill-after=10s 180s docker run --rm --shm-size=1g \
+          docker run --rm --name lab16-sitl --shm-size=1g \
+            -e LIBGL_ALWAYS_SOFTWARE=1 \
             -v "$PWD:/workspace" -w /workspace \
-            --entrypoint bash \
-            cyberbotics/webots:R2025a-ubuntu22.04 \
-            -lc 'xvfb-run -a webots --batch --mode=fast --no-rendering --stdout --stderr worlds/square.wbt' \
-            > reports/webots.log 2>&1 || {
-              tail -100 reports/webots.log
-              exit 1
-            }
-          tail -50 reports/webots.log
+            --entrypoint bash cyberbotics/webots:R2025a-ubuntu22.04 \
+            -lc 'echo "CONTAINER READY"; command -v webots; xvfb-run -a webots --no-sandbox --minimize --batch --mode=fast --no-rendering --stdout --stderr worlds/square.wbt' \
+            > reports/webots.log 2>&1 &
+          SIM_PID=$!
+          echo "WEBOTS CONTAINER LAUNCHED: pid=$SIM_PID"
+          succeeded=0
+          for i in $(seq 1 160); do
+            if test -s reports/metrics.json; then
+              echo "METRICS FILE WRITTEN"
+              succeeded=1
+              break
+            fi
+            if ! kill -0 "$SIM_PID" 2>/dev/null; then
+              echo "SIMULATOR PROCESS EXITED"
+              break
+            fi
+            if (( i % 20 == 0 )); then
+              echo "--- Webots progress (second $i) ---"
+              tail -20 reports/webots.log
+            fi
+            sleep 1
+          done
+          echo "--- Final Webots output ---"
+          tail -100 reports/webots.log || true
+          docker stop -t 3 lab16-sitl >/dev/null 2>&1 || true
+          wait "$SIM_PID" || true
+          test "$succeeded" -eq 1 || { echo "SITL FAIL: metrics.json was not produced"; exit 1; }
           echo "WEBOTS HEADLESS RUN COMPLETE"
       - name: Validate navigation metrics and quality thresholds
         run: |
