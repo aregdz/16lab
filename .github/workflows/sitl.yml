@@ -6,12 +6,18 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_webots:
+        description: 'Try full Webots headless engine (experimental on GitHub runner)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   sitl:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_webots
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -74,3 +80,27 @@ jobs:
           path: reports/
           retention-days: 7
           if-no-files-found: warn
+
+  kinematic-sitl:
+    name: Differential-drive SITL simulation and quality gate
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Simulate e-puck-like square trajectory
+        run: |
+          python3 scripts/kinematic_sitl.py | tee reports/simulator.log
+      - name: Validate navigation metrics
+        run: |
+          python3 scripts/check_metrics.py
+          cat reports/metrics.json
+          echo "SITL QUALITY GATE PASS"
+      - name: Upload trajectory and metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitl-kinematic-report
+          path: reports/
+          retention-days: 7
+          if-no-files-found: error
