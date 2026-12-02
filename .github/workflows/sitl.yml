@@ -1,0 +1,56 @@
+name: Lab 16 - Webots SITL Simulation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sitl:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+      - name: Check scenario and controllers
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 -m py_compile controllers/square_controller/square_controller.py controllers/assessor/assessor.py
+          echo "STATIC TESTS PASS: scenario and Python controllers checked"
+      - name: Download Webots simulation container
+        run: |
+          docker pull cyberbotics/webots:R2025a-ubuntu22.04
+          echo "SIMULATOR IMAGE READY: Webots R2025a"
+      - name: Run robot square movement without display
+        shell: bash
+        run: |
+          mkdir -p reports
+          docker run --rm --shm-size=1g \
+            -v "$PWD:/workspace" -w /workspace \
+            --entrypoint bash \
+            cyberbotics/webots:R2025a-ubuntu22.04 \
+            -lc 'xvfb-run -a webots --batch --mode=fast --no-rendering --stdout --stderr worlds/square.wbt' \
+            > reports/webots.log 2>&1 || {
+              tail -100 reports/webots.log
+              exit 1
+            }
+          tail -50 reports/webots.log
+          echo "WEBOTS HEADLESS RUN COMPLETE"
+      - name: Validate navigation metrics and quality thresholds
+        run: |
+          python3 scripts/check_metrics.py
+          cat reports/metrics.json
+          head -10 reports/trajectory.csv
+      - name: Upload simulation metrics and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sitl-webots-report
+          path: reports/
+          retention-days: 7
+          if-no-files-found: warn
