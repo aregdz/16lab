@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p reports
-          docker run --rm --shm-size=1g \
+          timeout --kill-after=10s 180s docker run --rm --shm-size=1g \
             -v "$PWD:/workspace" -w /workspace \
             --entrypoint bash \
             cyberbotics/webots:R2025a-ubuntu22.04 \
